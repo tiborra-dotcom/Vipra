@@ -1,183 +1,320 @@
-/* Orchestration : écrans, réglages, HUD, leaderboard, game over */
+// Orchestration UI : écrans, réglages, classement, cycle de jeu.
 (function () {
-  const $ = s => document.querySelector(s);
-  const $$ = s => document.querySelectorAll(s);
-  const C = VIPRA.CONFIG, store = VIPRA.store;
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const store = Vipra.storage;
+  const C = Vipra.CONFIG;
 
-  let settings = store.settings();
-  let mode = 'classic';
-  let lastResult = null;
+  const MODE_LABELS = { classic: 'Classic', portal: 'Portails', maze: 'Labyrinthe', duel: 'Duel 2J' };
 
-  /* ---------- thème ---------- */
+  // --- Navigation entre écrans ---
+  const screens = ['home', 'game', 'leaderboard', 'settings'];
+  function show(name) {
+    screens.forEach((s) => $(`#screen-${s}`).classList.toggle('active', s === name));
+  }
+
+  // --- Thème ---
   function applyTheme() {
-    document.body.classList.toggle('light', !!settings.light);
-    const m = document.querySelector('meta[name=theme-color]');
-    if (m) m.content = settings.light ? '#eceaf4' : '#12101f';
+    document.documentElement.dataset.theme = store.settings.theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = store.settings.theme === 'light' ? '#f2f2fb' : '#12122b';
   }
   applyTheme();
-  VIPRA.audio.setEnabled(settings.sound);
-  VIPRA.audio.setHaptics(settings.haptics);
 
-  function skinById(id) { return C.SKINS.find(s => s.id === id) || C.SKINS[0]; }
-  function show(id) { $$('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
+  // --- Jeu ---
+  const canvas = $('#game-canvas');
+  const wrap = canvas.parentElement;
+  const game = Vipra.Game.create(canvas);
+  Vipra.input.attach(canvas);
+  window.addEventListener('resize', () => game.resize());
 
-  /* ---------- accueil ---------- */
-  function refreshBest() { $('#home-best').textContent = 'Meilleur score : ' + store.best(mode); }
+  let currentMode = store.settings.mode;
+  if (!C.MODES.includes(currentMode)) currentMode = 'classic';
 
-  $$('#mode-select .mode-btn').forEach(b => b.addEventListener('click', () => {
-    VIPRA.audio.click();
-    $$('#mode-select .mode-btn').forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    mode = b.dataset.mode;
-    refreshBest();
-  }));
+  // Duel : J1 = ZQSD/WASD + swipe, J2 = flèches. Solo : tout contrôle J1.
+  Vipra.input.onDirection = (dir, source) => {
+    if (currentMode === 'duel' && source === 'arrows') game.queueDirection(1, dir);
+    else game.queueDirection(0, dir);
+  };
+  Vipra.input.onPause = () => togglePause();
 
-  const skinWrap = $('#skin-select');
-  C.SKINS.forEach(s => {
-    const b = document.createElement('button');
-    b.className = 'skin-dot' + (s.id === settings.skin ? ' active' : '');
-    b.style.background = 'linear-gradient(135deg, ' + s.head + ', ' + s.tail + ')';
-    b.title = s.name;
-    b.dataset.skin = s.id;
-    b.addEventListener('click', () => {
-      VIPRA.audio.click();
-      settings.skin = s.id;
-      store.saveSettings(settings);
-      $$('.skin-dot').forEach(x => x.classList.toggle('active', x.dataset.skin === s.id));
-    });
-    skinWrap.appendChild(b);
-  });
+  const overlay = $('#overlay');
+  const overlayTitle = $('#overlay-title');
+  const overlaySub = $('#overlay-sub');
+  const submitStatus = $('#submit-status');
+  const submitBox = $('#overlay-submit');
+  const btnResume = $('#btn-resume');
+  const btnReplay = $('#btn-replay');
 
-  /* ---------- jeu ---------- */
-  const game = new VIPRA.Game($('#game-canvas'), {
-    onScore(s) { $('#hud-score-value').textContent = s; },
-    onGameOver(res) { lastResult = res; onGameOver(res); }
-  });
+  function hudBest() {
+    $('#hud-best').textContent = currentMode === 'duel'
+      ? `Premier à ${C.DUEL.targetFoods} 🍒`
+      : `Best ${store.best(currentMode)}`;
+  }
 
   function startGame() {
-    VIPRA.audio.unlock();
-    show('screen-game');
-    $('#overlay-gameover').classList.add('hidden');
-    $('#overlay-pause').classList.add('hidden');
-    $('#hud-best-value').textContent = store.best(mode);
-    requestAnimationFrame(() => { // attendre le layout pour dimensionner le canvas
-      game.start({
-        mode,
-        skin: skinById(settings.skin),
-        baseInterval: C.SPEEDS[settings.speed] || C.SPEEDS.normal
-      });
-    });
+    Vipra.audio.unlock();
+    show('game');
+    overlay.classList.add('hidden');
+    $('#hud-score').textContent = currentMode === 'duel' ? '0 — 0' : '0';
+    hudBest();
+    game.start(currentMode);
   }
-
-  $('#btn-play').addEventListener('click', () => { VIPRA.audio.click(); startGame(); });
-  $('#btn-replay').addEventListener('click', () => { VIPRA.audio.click(); startGame(); });
-  $('#btn-home').addEventListener('click', () => { VIPRA.audio.click(); game.stop(); refreshBest(); show('screen-home'); });
-  $('#btn-quit').addEventListener('click', () => { VIPRA.audio.click(); game.stop(); refreshBest(); show('screen-home'); });
 
   function togglePause() {
-    if (game.state === 'playing') { game.pause(); $('#overlay-pause').classList.remove('hidden'); }
-    else if (game.state === 'paused') { $('#overlay-pause').classList.add('hidden'); game.resume(); }
-  }
-  $('#btn-pause').addEventListener('click', () => { VIPRA.audio.click(); togglePause(); });
-  $('#btn-resume').addEventListener('click', () => { VIPRA.audio.click(); togglePause(); });
-
-  /* ---------- entrées ---------- */
-  VIPRA.input.attach($('#canvas-wrap'), {
-    onDir: d => game.setDir(d),
-    onTap: () => { if (game.state === 'playing' || game.state === 'paused') togglePause(); }
-  });
-  VIPRA.input.keyboard({
-    onDir: d => { if ($('#screen-game').classList.contains('active')) game.setDir(d); },
-    onTap: () => {
-      if ($('#screen-game').classList.contains('active') &&
-          (game.state === 'playing' || game.state === 'paused')) togglePause();
+    if (!game.running) return;
+    if (game.paused) {
+      overlay.classList.add('hidden');
+      game.resume();
+    } else {
+      game.pause();
+      overlayTitle.textContent = 'Pause';
+      overlaySub.textContent = '';
+      submitBox.classList.add('hidden');
+      btnResume.classList.remove('hidden');
+      btnReplay.classList.add('hidden');
+      overlay.classList.remove('hidden');
     }
-  });
-
-  /* ---------- game over ---------- */
-  function onGameOver(res) {
-    VIPRA.audio.over();
-    const prevBest = store.best(mode);
-    const isRecord = res.score > prevBest && res.score > 0;
-    store.setBest(mode, Math.max(prevBest, res.score));
-    $('#go-score').textContent = res.score;
-    $('#go-best').textContent = isRecord ? '🎉 Nouveau record !' : 'Meilleur : ' + Math.max(prevBest, res.score);
-    $('#go-submit-status').textContent = '';
-    $('#go-pseudo').value = settings.pseudo || '';
-    $('#go-submit').style.display = res.score > 0 ? '' : 'none';
-    $('#btn-submit-score').disabled = false;
-    $('#overlay-gameover').classList.remove('hidden');
   }
 
-  $('#btn-submit-score').addEventListener('click', async () => {
-    const pseudo = $('#go-pseudo').value.trim();
-    const st = $('#go-submit-status');
-    if (pseudo.length < 2) { st.textContent = 'Pseudo trop court (2 caractères min.)'; return; }
-    settings.pseudo = pseudo;
-    store.saveSettings(settings);
-    $('#btn-submit-score').disabled = true;
-    st.textContent = 'Envoi…';
+  game.onScore = (data) => {
+    $('#hud-score').textContent = data.duel
+      ? `${data.foods[0]} — ${data.foods[1]}`
+      : String(data.score);
+  };
+
+  // Tremblement d'écran à chaque mort.
+  game.onDeath = () => {
+    wrap.classList.remove('shake');
+    void wrap.offsetWidth; // relance l'animation
+    wrap.classList.add('shake');
+    setTimeout(() => wrap.classList.remove('shake'), 450);
+  };
+
+  function flashGold() {
+    wrap.classList.remove('flash-gold');
+    void wrap.offsetWidth;
+    wrap.classList.add('flash-gold');
+    setTimeout(() => wrap.classList.remove('flash-gold'), 850);
+  }
+
+  game.onGameOver = async (result) => {
+    // Progression des skins (fruits cumulés).
+    const newSkins = store.addFoods(result.foodsEq || 0);
+    const unlockMsg = newSkins.length
+      ? `🎉 Skin ${newSkins.map((s) => C.SKINS[s].label).join(' + ')} débloqué !`
+      : '';
+
+    btnResume.classList.add('hidden');
+    btnReplay.classList.remove('hidden');
+    submitBox.classList.remove('hidden');
+    overlay.classList.remove('hidden');
+
+    if (result.duel) {
+      // --- Fin de duel ---
+      if (result.winner === null) {
+        overlayTitle.textContent = 'Égalité !';
+      } else {
+        overlayTitle.textContent = `Joueur ${result.winner + 1} gagne 🏆`;
+      }
+      overlaySub.textContent = `Fruits : ${result.foods[0]} — ${result.foods[1]}`;
+      submitStatus.textContent = unlockMsg;
+      return;
+    }
+
+    // --- Fin solo ---
+    const { score, mode, durationMs } = result;
+    const isRecord = store.submitBest(mode, score);
+    if (isRecord && score > 0) {
+      Vipra.audio.record();
+      flashGold();
+    }
+
+    overlayTitle.textContent = isRecord && score > 0 ? 'Nouveau record !' : 'Perdu !';
+    overlaySub.textContent = `Score : ${score} — Best : ${store.best(mode)}`;
+    hudBest();
+
+    const parts = unlockMsg ? [unlockMsg] : [];
+    if (score > 0 && store.pseudo) {
+      submitStatus.textContent = [...parts, 'Envoi du score…'].join(' ');
+      try {
+        await Vipra.api.submitScore({ pseudo: store.pseudo, score, mode, durationMs });
+        submitStatus.textContent = [...parts, 'Score enregistré au classement mondial ✓'].join(' ');
+      } catch (err) {
+        submitStatus.textContent = [...parts, err.status === 429
+          ? 'Trop de parties d’un coup — score local gardé.'
+          : 'Hors-ligne : score gardé en local.'].join(' ');
+      }
+    } else if (score > 0) {
+      submitStatus.textContent = [...parts, 'Ajoute un pseudo sur l’accueil pour le classement mondial.'].join(' ');
+    } else {
+      submitStatus.textContent = unlockMsg;
+    }
+  };
+
+  // --- Accueil ---
+  const pseudoInput = $('#pseudo-input');
+  pseudoInput.value = store.pseudo;
+  pseudoInput.addEventListener('input', () => { store.pseudo = pseudoInput.value.trim(); });
+
+  function refreshHomeBest() {
+    if (currentMode === 'duel') {
+      $('#home-best').textContent = `Total fruits mangés : ${store.totalFoods}`;
+      return;
+    }
+    const best = store.best(currentMode);
+    $('#home-best').textContent = best > 0 ? `Meilleur score (${MODE_LABELS[currentMode]}) : ${best}` : '';
+  }
+
+  $$('.mode-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === currentMode);
+    btn.setAttribute('aria-checked', String(btn.dataset.mode === currentMode));
+    btn.addEventListener('click', () => {
+      currentMode = btn.dataset.mode;
+      store.setSetting('mode', currentMode);
+      $$('.mode-btn').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-checked', String(b === btn));
+      });
+      refreshHomeBest();
+      Vipra.audio.ui();
+    });
+  });
+  refreshHomeBest();
+
+  $('#btn-play').addEventListener('click', startGame);
+  $('#btn-pause').addEventListener('click', togglePause);
+  $('#btn-resume').addEventListener('click', togglePause);
+  $('#btn-replay').addEventListener('click', startGame);
+  $('#btn-quit').addEventListener('click', () => {
+    game.stop();
+    overlay.classList.add('hidden');
+    refreshHomeBest();
+    show('home');
+  });
+
+  // --- Classement (modes en ligne uniquement) ---
+  let boardMode = C.ONLINE_MODES.includes(currentMode) ? currentMode : 'classic';
+  const boardList = $('#leaderboard-list');
+  const boardStatus = $('#leaderboard-status');
+
+  async function loadBoard() {
+    boardList.innerHTML = '';
+    boardStatus.textContent = 'Chargement…';
     try {
-      await VIPRA.api.submitScore({ pseudo, score: lastResult.score, mode, durationMs: lastResult.durationMs });
-      st.textContent = 'Score publié ✓';
-    } catch (e) {
-      st.textContent = 'Échec : ' + e.message;
-      $('#btn-submit-score').disabled = false;
+      const { entries } = await Vipra.api.leaderboard(boardMode, 20);
+      if (!entries.length) {
+        boardStatus.textContent = 'Aucun score — sois le premier !';
+        return;
+      }
+      boardStatus.textContent = '';
+      const frag = document.createDocumentFragment();
+      entries.forEach((e, i) => {
+        const li = document.createElement('li');
+        const rank = document.createElement('span');
+        rank.className = 'rank';
+        rank.textContent = `#${i + 1}`;
+        const name = document.createElement('span');
+        name.className = 'name';
+        name.textContent = e.pseudo;
+        const pts = document.createElement('span');
+        pts.className = 'pts';
+        pts.textContent = e.score;
+        li.append(rank, name, pts);
+        frag.appendChild(li);
+      });
+      boardList.appendChild(frag);
+    } catch {
+      boardStatus.textContent = 'Classement indisponible (hors-ligne ?).';
     }
-  });
+  }
 
-  /* ---------- leaderboard ---------- */
-  let lbMode = 'classic';
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, c => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-    ));
-  }
-  async function loadLb() {
-    const list = $('#lb-list');
-    list.innerHTML = '<li class="lb-empty">Chargement…</li>';
-    try {
-      const rows = await VIPRA.api.leaderboard(lbMode, 20);
-      if (!rows.length) { list.innerHTML = '<li class="lb-empty">Aucun score. Sois le premier !</li>'; return; }
-      list.innerHTML = rows.map((r, i) =>
-        '<li class="lb-row' + (i < 3 ? ' top' : '') + '">' +
-        '<span class="lb-rank">' + (i + 1) + '</span>' +
-        '<span class="lb-name">' + escapeHtml(r.pseudo) + '</span>' +
-        '<span class="lb-score">' + r.score + '</span></li>'
-      ).join('');
-    } catch (e) {
-      list.innerHTML = '<li class="lb-empty">Classement indisponible (hors ligne ?)</li>';
-    }
-  }
-  function syncLbTabs() { $$('.lb-tab').forEach(t => t.classList.toggle('active', t.dataset.lbmode === lbMode)); }
   $('#btn-leaderboard').addEventListener('click', () => {
-    VIPRA.audio.click();
-    lbMode = mode; syncLbTabs(); show('screen-leaderboard'); loadLb();
+    boardMode = C.ONLINE_MODES.includes(currentMode) ? currentMode : 'classic';
+    $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.mode === boardMode));
+    show('leaderboard');
+    loadBoard();
   });
-  $$('.lb-tab').forEach(t => t.addEventListener('click', () => {
-    VIPRA.audio.click(); lbMode = t.dataset.lbmode; syncLbTabs(); loadLb();
-  }));
 
-  /* ---------- réglages ---------- */
-  function syncSettings() {
-    $('#set-sound').checked = settings.sound;
-    $('#set-haptics').checked = settings.haptics;
-    $('#set-light').checked = settings.light;
-    $$('#set-speed button').forEach(b => b.classList.toggle('active', b.dataset.speed === settings.speed));
+  $$('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      boardMode = tab.dataset.mode;
+      $$('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+      loadBoard();
+      Vipra.audio.ui();
+    });
+  });
+
+  // --- Réglages ---
+  const setSound = $('#set-sound');
+  const setVib = $('#set-vibration');
+  const setLight = $('#set-light');
+  setSound.checked = store.settings.sound;
+  setVib.checked = store.settings.vibration;
+  setLight.checked = store.settings.theme === 'light';
+
+  setSound.addEventListener('change', () => { store.setSetting('sound', setSound.checked); Vipra.audio.ui(); });
+  setVib.addEventListener('change', () => store.setSetting('vibration', setVib.checked));
+  setLight.addEventListener('change', () => {
+    store.setSetting('theme', setLight.checked ? 'light' : 'dark');
+    applyTheme();
+    game.refreshTheme();
+  });
+
+  // Vitesse initiale.
+  const speedRoot = $('#set-speed');
+  Array.from(speedRoot.children).forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.speed === store.settings.speed);
+    btn.addEventListener('click', () => {
+      store.setSetting('speed', btn.dataset.speed);
+      Array.from(speedRoot.children).forEach((b) => b.classList.toggle('active', b === btn));
+      Vipra.audio.ui();
+    });
+  });
+
+  // Skins : déblocables selon le total de fruits mangés.
+  const skinRoot = $('#set-skin');
+  function renderSkins() {
+    skinRoot.innerHTML = '';
+    // Sécurité : si le skin sélectionné n'est pas débloqué, retour à indigo.
+    if (!store.skinUnlocked(store.settings.skin)) store.setSetting('skin', 'indigo');
+
+    for (const [key, skin] of Object.entries(C.SKINS)) {
+      const need = C.UNLOCKS[key] || 0;
+      const unlocked = store.skinUnlocked(key);
+      const btn = document.createElement('button');
+      btn.dataset.skin = key;
+      btn.textContent = unlocked ? skin.label : `🔒 ${skin.label} (${need})`;
+      btn.classList.toggle('active', key === store.settings.skin);
+      btn.classList.toggle('locked', !unlocked);
+      btn.addEventListener('click', () => {
+        if (!store.skinUnlocked(key)) {
+          Vipra.audio.ui();
+          $('#skin-progress').textContent = `Encore ${need - store.totalFoods} fruits pour "${skin.label}" !`;
+          return;
+        }
+        store.setSetting('skin', key);
+        renderSkins();
+        Vipra.audio.ui();
+      });
+      skinRoot.appendChild(btn);
+    }
+    $('#skin-progress').textContent = `(${store.totalFoods} fruits mangés au total)`;
   }
-  $('#btn-settings').addEventListener('click', () => { VIPRA.audio.click(); syncSettings(); show('screen-settings'); });
-  $$('.btn-back').forEach(b => b.addEventListener('click', () => { VIPRA.audio.click(); refreshBest(); show('screen-home'); }));
-  $('#set-sound').addEventListener('change', e => { settings.sound = e.target.checked; VIPRA.audio.setEnabled(settings.sound); store.saveSettings(settings); VIPRA.audio.click(); });
-  $('#set-haptics').addEventListener('change', e => { settings.haptics = e.target.checked; VIPRA.audio.setHaptics(settings.haptics); store.saveSettings(settings); });
-  $('#set-light').addEventListener('change', e => { settings.light = e.target.checked; store.saveSettings(settings); applyTheme(); });
-  $$('#set-speed button').forEach(b => b.addEventListener('click', () => {
-    VIPRA.audio.click(); settings.speed = b.dataset.speed; store.saveSettings(settings); syncSettings();
+
+  $('#btn-settings').addEventListener('click', () => {
+    renderSkins();
+    show('settings');
+  });
+  $$('.btn-back').forEach((b) => b.addEventListener('click', () => {
+    refreshHomeBest();
+    show('home');
   }));
 
-  refreshBest();
-
-  /* ---------- PWA ---------- */
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+  // --- Service worker (PWA) ---
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => { /* http local : ignoré */ });
+    });
   }
 })();

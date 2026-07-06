@@ -1,138 +1,149 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Vipra — le snake nouvelle génération</title>
-<meta name="description" content="Vipra : un snake moderne et nerveux. Glisse, grandis, domine le classement mondial.">
-<meta name="theme-color" content="#12101f">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Vipra — Snake nerveux</title>
+  <meta name="description" content="Un snake mobile moderne, nerveux et jouable en 30 secondes.">
+  <meta name="theme-color" content="#12122b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="app">
 
-  <!-- ============ ACCUEIL ============ -->
+  <!-- ÉCRAN ACCUEIL -->
   <section id="screen-home" class="screen active">
     <div class="home-inner">
-      <div class="logo">
-        <svg viewBox="0 0 64 64" class="logo-mark" aria-hidden="true">
-          <defs>
-            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#ff6b9d"/><stop offset="1" stop-color="#7c4dff"/>
-            </linearGradient>
-          </defs>
-          <path d="M14 44c0 8 8 12 18 12s18-5 18-13-7-11-16-11h-6c-5 0-8-2-8-6s4-7 10-7 10 3 10 7"
-                fill="none" stroke="url(#lg)" stroke-width="8" stroke-linecap="round"/>
-          <circle cx="47" cy="13" r="4.5" fill="#ffd166"/>
-        </svg>
-        <h1>Vipra</h1>
-        <p class="tagline">Glisse. Grandis. Domine.</p>
+      <svg class="logo" viewBox="0 0 96 96" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6366f1"/>
+            <stop offset="1" stop-color="#8b5cf6"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="88" height="88" rx="22" fill="url(#lg)"/>
+        <path d="M24 62 Q24 46 40 46 L56 46 Q64 46 64 38 Q64 30 56 30 L36 30"
+              fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round"/>
+        <circle cx="26" cy="64" r="7" fill="#ff6b6b"/>
+        <circle cx="72" cy="66" r="5" fill="#fbbf24"/>
+      </svg>
+      <h1>Vipra</h1>
+      <p class="tagline">Nerveux. Précis. 30 secondes pour accrocher.</p>
+
+      <div class="field">
+        <input id="pseudo-input" type="text" maxlength="16" placeholder="Ton pseudo"
+               autocomplete="nickname" spellcheck="false">
       </div>
 
-      <div class="mode-select" id="mode-select">
-        <button class="mode-btn active" data-mode="classic">
-          <span class="mode-icon">▣</span>
-          <span class="mode-name">Classic</span>
-          <span class="mode-desc">Les murs sont mortels</span>
+      <div class="mode-picker" role="radiogroup" aria-label="Mode de jeu">
+        <button class="mode-btn active" data-mode="classic" role="radio" aria-checked="true">
+          <span class="mode-name">Classic</span><span class="mode-desc">Murs mortels</span>
         </button>
-        <button class="mode-btn" data-mode="portal">
-          <span class="mode-icon">◎</span>
-          <span class="mode-name">Portails</span>
-          <span class="mode-desc">Traverse les bords</span>
+        <button class="mode-btn" data-mode="portal" role="radio" aria-checked="false">
+          <span class="mode-name">Portails</span><span class="mode-desc">Traverse les bords</span>
+        </button>
+        <button class="mode-btn" data-mode="maze" role="radio" aria-checked="false">
+          <span class="mode-name">Labyrinthe</span><span class="mode-desc">Des murs apparaissent</span>
+        </button>
+        <button class="mode-btn" data-mode="duel" role="radio" aria-checked="false">
+          <span class="mode-name">Duel 2J</span><span class="mode-desc">ZQSD vs flèches</span>
         </button>
       </div>
 
-      <div class="skin-select" id="skin-select" aria-label="Couleur du serpent"></div>
-
-      <div class="home-best" id="home-best">Meilleur score : 0</div>
-
-      <button id="btn-play" class="btn-primary">Jouer</button>
-
+      <button id="btn-play" class="btn primary big">Jouer</button>
       <div class="home-actions">
-        <button id="btn-leaderboard" class="btn-ghost">🏆 Classement</button>
-        <button id="btn-settings" class="btn-ghost">⚙︎ Réglages</button>
+        <button id="btn-leaderboard" class="btn ghost">Classement</button>
+        <button id="btn-settings" class="btn ghost">Réglages</button>
       </div>
+      <p id="home-best" class="home-best"></p>
     </div>
   </section>
 
-  <!-- ============ JEU ============ -->
+  <!-- ÉCRAN JEU -->
   <section id="screen-game" class="screen">
-    <header id="hud">
-      <div class="hud-score"><span id="hud-score-value">0</span></div>
-      <div class="hud-best">★ <span id="hud-best-value">0</span></div>
-      <button id="btn-pause" class="hud-btn" aria-label="Pause">❚❚</button>
-    </header>
-    <div id="canvas-wrap"><canvas id="game-canvas"></canvas></div>
-
-    <div id="overlay-pause" class="overlay hidden">
-      <div class="panel">
-        <h2>Pause</h2>
-        <button id="btn-resume" class="btn-primary">Reprendre</button>
-        <button id="btn-quit" class="btn-ghost">Quitter</button>
+    <header class="hud">
+      <div class="hud-left">
+        <span id="hud-score" class="hud-score">0</span>
+        <span id="hud-best" class="hud-best">Best 0</span>
       </div>
-    </div>
-
-    <div id="overlay-gameover" class="overlay hidden">
-      <div class="panel">
-        <h2>Game over</h2>
-        <div class="go-score" id="go-score">0</div>
-        <div class="go-best" id="go-best">Meilleur : 0</div>
-        <div class="go-submit" id="go-submit">
-          <input id="go-pseudo" maxlength="16" placeholder="Ton pseudo" autocomplete="nickname">
-          <button id="btn-submit-score" class="btn-secondary">Publier mon score</button>
-          <div id="go-submit-status" class="submit-status"></div>
+      <button id="btn-pause" class="btn icon" aria-label="Pause">⏸</button>
+    </header>
+    <div class="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+      <div id="overlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2 id="overlay-title">Pause</h2>
+          <p id="overlay-sub"></p>
+          <div id="overlay-submit" class="overlay-submit hidden">
+            <p id="submit-status"></p>
+          </div>
+          <button id="btn-resume" class="btn primary">Reprendre</button>
+          <button id="btn-replay" class="btn primary hidden">Rejouer</button>
+          <button id="btn-quit" class="btn ghost">Accueil</button>
         </div>
-        <button id="btn-replay" class="btn-primary">Rejouer</button>
-        <button id="btn-home" class="btn-ghost">Accueil</button>
       </div>
     </div>
   </section>
 
-  <!-- ============ CLASSEMENT ============ -->
+  <!-- ÉCRAN CLASSEMENT -->
   <section id="screen-leaderboard" class="screen">
-    <header class="subheader">
-      <button class="hud-btn btn-back" data-back aria-label="Retour">←</button>
+    <header class="topbar">
+      <button class="btn icon btn-back" aria-label="Retour">←</button>
       <h2>Classement mondial</h2>
     </header>
-    <div class="lb-tabs">
-      <button class="lb-tab active" data-lbmode="classic">Classic</button>
-      <button class="lb-tab" data-lbmode="portal">Portails</button>
+    <div class="mode-tabs">
+      <button class="tab active" data-mode="classic">Classic</button>
+      <button class="tab" data-mode="portal">Portails</button>
+      <button class="tab" data-mode="maze">Labyrinthe</button>
     </div>
-    <ol id="lb-list" class="lb-list"><li class="lb-empty">Chargement…</li></ol>
+    <ol id="leaderboard-list" class="board"></ol>
+    <p id="leaderboard-status" class="board-status"></p>
   </section>
 
-  <!-- ============ RÉGLAGES ============ -->
+  <!-- ÉCRAN RÉGLAGES -->
   <section id="screen-settings" class="screen">
-    <header class="subheader">
-      <button class="hud-btn btn-back" data-back aria-label="Retour">←</button>
+    <header class="topbar">
+      <button class="btn icon btn-back" aria-label="Retour">←</button>
       <h2>Réglages</h2>
     </header>
-    <div class="settings-list">
-      <label class="setting-row"><span>Sons</span><input type="checkbox" id="set-sound" class="switch"></label>
-      <label class="setting-row"><span>Vibrations</span><input type="checkbox" id="set-haptics" class="switch"></label>
-      <label class="setting-row"><span>Thème clair</span><input type="checkbox" id="set-light" class="switch"></label>
-      <div class="setting-row"><span>Vitesse initiale</span>
+    <div class="settings">
+      <label class="setting">
+        <span>Sons</span>
+        <input type="checkbox" id="set-sound" class="switch">
+      </label>
+      <label class="setting">
+        <span>Vibrations</span>
+        <input type="checkbox" id="set-vibration" class="switch">
+      </label>
+      <label class="setting">
+        <span>Thème clair</span>
+        <input type="checkbox" id="set-light" class="switch">
+      </label>
+      <div class="setting column">
+        <span>Vitesse initiale</span>
         <div class="seg" id="set-speed">
-          <button data-speed="slow">Zen</button>
+          <button data-speed="zen">Zen</button>
           <button data-speed="normal" class="active">Normale</button>
           <button data-speed="fast">Rapide</button>
         </div>
       </div>
+      <div class="setting column">
+        <span>Skin du serpent <small id="skin-progress" class="skin-progress"></small></span>
+        <div class="seg wrap" id="set-skin"></div>
+      </div>
     </div>
   </section>
 
-</div>
-<script src="js/config.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/api.js"></script>
-<script src="js/input.js"></script>
-<script src="js/game.js"></script>
-<script src="js/main.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

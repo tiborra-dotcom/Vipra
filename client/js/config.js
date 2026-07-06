@@ -1,35 +1,62 @@
-/* Configuration globale du jeu */
-window.VIPRA = {};
+// Configuration globale du jeu (namespace unique, aucun build).
+window.Vipra = window.Vipra || {};
 
-VIPRA.CONFIG = {
-  // URL de l'API. Résolution automatique :
-  // - window.VIPRA_API_BASE défini avant ce script => priorité absolue
-  // - front servi par l'API elle-même (port 3001 ou prod même origine) => ''
-  // - dev local (front statique sur un autre port) => http://localhost:3001
-  API_BASE: (function () {
-    if (window.VIPRA_API_BASE !== undefined) return window.VIPRA_API_BASE;
-    if (location.port === '3001') return '';
-    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-      return 'http://localhost:3001';
-    return ''; // production : l'API sert aussi le front (même origine)
-  })(),
-
-  COLS: 17,
-  ROWS: 24,
-  START_LENGTH: 3,
+Vipra.CONFIG = {
+  GRID: { cols: 17, rows: 24 },
   POINTS_PER_FOOD: 10,
+  INITIAL_LENGTH: 3,
 
-  // Courbe de vitesse : intervalle (ms) entre deux cases.
-  // interval = MIN + (base - MIN) * exp(-nourritures/28) => décroissance douce, sans palier brutal.
-  MIN_INTERVAL: 80,
-  SPEEDS: { slow: 200, normal: 165, fast: 135 },
+  // Courbe de vitesse : intervalle = 80 + (base − 80) · e^(−nourritures/28)
+  SPEED: {
+    zen:    { base: 240 },
+    normal: { base: 190 },
+    fast:   { base: 150 },
+    floor: 80,
+    decay: 28,
+  },
 
-  SWIPE_THRESHOLD: 24, // px avant qu'un swipe soit reconnu (anti faux-positifs)
+  SKINS: {
+    indigo:  { head: '#6366f1', body: '#8b5cf6', label: 'Indigo' },
+    coral:   { head: '#ff6b6b', body: '#f97316', label: 'Corail' },
+    gold:    { head: '#fbbf24', body: '#f59e0b', label: 'Or' },
+    rainbow: { rainbow: true,   label: 'Arc-en-ciel' },
+  },
 
-  SKINS: [
-    { id: 'sunset', name: 'Sunset', head: '#ff6b9d', tail: '#7c4dff' },
-    { id: 'lagoon', name: 'Lagoon', head: '#3be1c5', tail: '#2d7bf6' },
-    { id: 'ember',  name: 'Ember',  head: '#ffb454', tail: '#ff4e6a' }
-  ],
-  FOOD_COLOR: '#ffd166'
+  // Skins déblocables selon le total de fruits mangés (cumulé, toutes parties).
+  UNLOCKS: { indigo: 0, coral: 10, gold: 20, rainbow: 50 },
+
+  // Fruits spéciaux : apparition aléatoire, durée de vie limitée.
+  SPECIALS: {
+    chance: 0.28,        // probabilité d'apparition après un fruit normal
+    lifetimeMs: 7000,    // disparaît si pas mangé
+    types: {
+      gold: { symbol: '★', color: '#fbbf24', points: 30, foods: 3 },                    // gros bonus
+      ice:  { symbol: '❄', color: '#60a5fa', mult: 1.45, effectMs: 5000 },              // ralentit
+      bolt: { symbol: '⚡', color: '#f97316', mult: 0.65, effectMs: 5000, points: 20, foods: 2 }, // accélère mais rapporte
+    },
+  },
+
+  // Mode Labyrinthe : des murs apparaissent au fil de la partie.
+  MAZE: { wallsEvery: 4, wallsPerBatch: 3, maxWalls: 36, minDistFromHead: 3 },
+
+  // Mode Duel : premier à N fruits, ou survivant si l'autre meurt.
+  DUEL: { targetFoods: 15 },
+
+  FOOD_COLOR: '#ff6b6b',
+  MODES: ['classic', 'portal', 'maze', 'duel'],       // modes jouables
+  ONLINE_MODES: ['classic', 'portal', 'maze'],        // modes avec classement mondial
+
+  // URL de l'API auto-détectée :
+  //  1. window.VIPRA_API_BASE si défini (front hébergé séparément / Capacitor)
+  //  2. même origine si servi par Express
+  //  3. localhost:3001 en dev front seul (npx serve client -p 3000)
+  API_BASE: (function () {
+    if (window.VIPRA_API_BASE) return window.VIPRA_API_BASE.replace(/\/$/, '');
+    const { protocol, hostname, origin, port } = window.location;
+    if (protocol === 'file:') return 'http://localhost:3001';
+    if (port && port !== '3001' && (hostname === 'localhost' || hostname === '127.0.0.1')) {
+      return 'http://localhost:3001';
+    }
+    return origin;
+  })(),
 };

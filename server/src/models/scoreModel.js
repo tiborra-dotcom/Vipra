@@ -1,7 +1,10 @@
-/* Modèle : interface métier au-dessus de la DAL */
-const db = require('../db');
+import { db } from '../db/index.js';
 
-module.exports = {
-  create(data) { return db.insertScore(data); },
-  top(mode, limit) { return db.topScores(mode, limit); }
-};
+export function insertScore({ pseudo, score, mode, durationMs }) {
+  return db.insertScore({ pseudo, score, mode, durationMs });
+}
+
+// Top scores : une seule entrée (la meilleure) par pseudo.
+export function topScores(mode, limit) {
+  return db.topScores(mode, limit);
+}

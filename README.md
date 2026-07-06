@@ -131,14 +131,17 @@ Définis `window.VIPRA_API_BASE` (cf. ci-dessus) vers ton API de production avan
 | Méthode | Route | Description |
 |---|---|---|
 | `POST` | `/api/scores` | `{ pseudo, score, mode, durationMs }` → `201 { ok, id }`. Rejette pseudo invalide (400), mode inconnu (400), score/durée incohérents (422), spam (429). |
-| `GET` | `/api/leaderboard?mode=classic&limit=20` | Top scores (une entrée par pseudo, max 50). Modes : `classic`, `portal`. |
+| `GET` | `/api/leaderboard?mode=classic&limit=20` | Top scores (une entrée par pseudo, max 50). Modes : `classic`, `portal`, `maze` (le duel est local, jamais soumis). |
 | `GET` | `/api/health` | `{ status: "ok", uptime }` |
 
 ## Gameplay & implémentation
 
 - **Anti demi-tour** : les directions passent par une file (max 2) ; une direction opposée à la dernière en attente est **ignorée** (jamais mortelle), tout en permettant les virages serrés type « double virage en un tick ».
 - **Courbe de vitesse** : `intervalle = 80 + (base − 80) · e^(−nourritures/28)` — accélération continue et douce, sans palier.
-- **Modes** : Classic (murs mortels) et Portails (wrap sur les bords, rendu sans glitch au passage).
+- **Modes** : Classic (murs mortels), Portails (wrap sur les bords, rendu sans glitch au passage), Labyrinthe (des murs apparaissent tous les 4 fruits), Duel 2 joueurs sur le même écran (J1 = ZQSD/WASD, J2 = flèches ; premier à 15 fruits ou survivant ; toucher l'autre serpent = mort ; mode local, jamais soumis au classement).
+- **Fruits spéciaux** : ★ or (+30 pts), ❄ glace (ralentit 5 s), ⚡ éclair (accélère 5 s mais +20 pts) — apparition aléatoire, durée de vie 7 s.
+- **Skins déblocables** : Corail à 10 fruits cumulés, Or à 20, Arc-en-ciel à 50 (compteur persistant en localStorage).
+- **Effets** : tremblement d'écran à la mort, flash doré au nouveau record.
 - **Feedback** : vibrations (Web Vibration API), sons synthétiques Web Audio (aucun fichier audio), particules et pulsation de la nourriture, clignotement + fondu à la mort.
-- **Persistance locale** : meilleur score par mode, réglages, pseudo (localStorage).
-- **Réglages** : sons, vibrations, thème clair/sombre, vitesse initiale (Zen/Normale/Rapide), 3 skins de serpent.
+- **Persistance locale** : meilleur score par mode, réglages, pseudo, fruits cumulés (localStorage).
+- **Réglages** : sons, vibrations, thème clair/sombre, vitesse initiale (Zen/Normale/Rapide), 4 skins de serpent.

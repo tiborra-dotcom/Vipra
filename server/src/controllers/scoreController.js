@@ -1,74 +1,75 @@
-const model = require('../models/scoreModel');
-const cfg = require('../config');
+import { config } from '../config.js';
+import { insertScore, topScores } from '../models/scoreModel.js';
 
-const PSEUDO_RE = /^[\p{L}\p{N} _\-.]{2,16}$/u;
+const { rules } = config;
 
-/* Rate limiter naïf en mémoire (par IP) — suffisant pour un jeu hyper-casual,
-   remplaçable par express-rate-limit + Redis si besoin d'échelle. */
+// --- Rate limiting en mémoire (fenêtre glissante par IP) ---
 const hits = new Map();
 function rateLimited(ip) {
   const now = Date.now();
-  const list = (hits.get(ip) || []).filter(t => now - t < cfg.RATE_LIMIT_WINDOW_MS);
-  if (list.length >= cfg.RATE_LIMIT_MAX) { hits.set(ip, list); return true; }
+  const list = (hits.get(ip) || []).filter((t) => now - t < rules.rateLimit.windowMs);
+  if (list.length >= rules.rateLimit.max) {
+    hits.set(ip, list);
+    return true;
+  }
   list.push(now);
   hits.set(ip, list);
   return false;
 }
-
-exports.submit = (req, res) => {
-  try {
-    if (rateLimited(req.ip)) {
-      return res.status(429).json({ error: 'Trop de requêtes, réessaie dans une minute.' });
-    }
-
-    const { pseudo, score, mode, durationMs } = req.body || {};
-
-    if (typeof pseudo !== 'string' || !PSEUDO_RE.test(pseudo.trim())) {
-      return res.status(400).json({ error: 'Pseudo invalide (2 à 16 caractères alphanumériques).' });
-    }
-    if (!cfg.MODES.includes(mode)) {
-      return res.status(400).json({ error: 'Mode de jeu inconnu.' });
-    }
-
-    /* Anti-triche basique :
-       - le score doit être un entier multiple de POINTS_PER_FOOD ;
-       - borné par le maximum théorique de la grille ;
-       - cohérent avec la durée de partie déclarée (temps mini par nourriture). */
-    if (!Number.isInteger(score) || score <= 0 || score > cfg.MAX_SCORE ||
-        score % cfg.POINTS_PER_FOOD !== 0) {
-      return res.status(422).json({ error: 'Score incohérent, rejeté.' });
-    }
-    if (durationMs !== undefined && durationMs !== null) {
-      if (!Number.isInteger(durationMs) || durationMs < 0 || durationMs > 6 * 3600 * 1000) {
-        return res.status(422).json({ error: 'Durée de partie incohérente, rejetée.' });
-      }
-      const foods = score / cfg.POINTS_PER_FOOD;
-      if (durationMs < foods * cfg.MIN_MS_PER_FOOD) {
-        return res.status(422).json({ error: 'Score trop rapide pour être plausible, rejeté.' });
-      }
-    }
-
-    const { id } = model.create({ pseudo: pseudo.trim(), score, mode, durationMs });
-    return res.status(201).json({ ok: true, id });
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Erreur serveur.' });
+// Purge périodique pour éviter la croissance infinie.
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, list] of hits) {
+    const alive = list.filter((t) => now - t < rules.rateLimit.windowMs);
+    if (alive.length === 0) hits.delete(ip);
+    else hits.set(ip, alive);
   }
-};
+}, 5 * 60_000).unref();
 
-exports.leaderboard = (req, res) => {
-  try {
-    const mode = cfg.MODES.includes(req.query.mode) ? req.query.mode : 'classic';
-    let limit = parseInt(req.query.limit || '20', 10);
-    if (!Number.isInteger(limit) || limit < 1) limit = 20;
-    limit = Math.min(limit, 50);
-    return res.json(model.top(mode, limit));
-  } catch (e) {
-    console.error(e);
-    return res.status(500).json({ error: 'Erreur serveur.' });
+// --- Validation anti-triche ---
+function validate({ pseudo, score, mode, durationMs }) {
+  if (typeof pseudo !== 'string' || !rules.pseudoRegex.test(pseudo.trim())) {
+    return { status: 400, error: 'Pseudo invalide (2-16 caractères, lettres/chiffres/_-)' };
   }
-};
+  if (!rules.modes.includes(mode)) {
+    return { status: 400, error: `Mode inconnu (${rules.modes.join(', ')})` };
+  }
+  if (!Number.isInteger(score) || score < 0 || score % rules.pointsPerFood !== 0 || score > rules.maxScore) {
+    return { status: 422, error: 'Score invalide' };
+  }
+  if (!Number.isInteger(durationMs) || durationMs < rules.minDurationMs || durationMs > rules.maxDurationMs) {
+    return { status: 422, error: 'Durée de partie invalide' };
+  }
+  const foods = score / rules.pointsPerFood;
+  if (foods > 0 && durationMs < foods * rules.minMsPerFood) {
+    return { status: 422, error: 'Score incohérent avec la durée de partie' };
+  }
+  return null;
+}
 
-exports.health = (req, res) => {
-  res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
-};
+export function postScore(req, res) {
+  if (rateLimited(req.ip)) {
+    return res.status(429).json({ error: 'Trop de soumissions, réessaie dans une minute' });
+  }
+  const body = req.body || {};
+  const invalid = validate(body);
+  if (invalid) return res.status(invalid.status).json({ error: invalid.error });
+
+  const id = insertScore({
+    pseudo: body.pseudo.trim(),
+    score: body.score,
+    mode: body.mode,
+    durationMs: body.durationMs,
+  });
+  res.status(201).json({ ok: true, id });
+}
+
+export function getLeaderboard(req, res) {
+  const mode = rules.modes.includes(req.query.mode) ? req.query.mode : 'classic';
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+  res.json({ mode, entries: topScores(mode, limit) });
+}
+
+export function getHealth(_req, res) {
+  res.json({ status: 'ok', uptime: process.uptime() });
+}

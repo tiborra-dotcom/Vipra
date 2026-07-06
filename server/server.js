@@ -1,7 +1,10 @@
-const app = require('./src/app');
-const { PORT } = require('./src/config');
+import 'dotenv/config';
+import { createApp } from './src/app.js';
+import { config } from './src/config.js';
 
-app.listen(PORT, () => {
-  console.log(`Vipra API prête sur http://localhost:${PORT}`);
-  console.log(`Le front est aussi servi à cette adresse (client/ statique).`);
+const app = createApp();
+
+app.listen(config.port, () => {
+  console.log(`Vipra server → http://localhost:${config.port}`);
+  console.log(`DB (${config.dbClient}) → ${config.dbPath}`);
 });

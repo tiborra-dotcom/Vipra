@@ -1,8 +1,10 @@
-const router = require('express').Router();
-const c = require('../controllers/scoreController');
+import { Router } from 'express';
+import { postScore, getLeaderboard, getHealth } from '../controllers/scoreController.js';
 
-router.post('/scores', c.submit);
-router.get('/leaderboard', c.leaderboard);
-router.get('/health', c.health);
-
-module.exports = router;
+export function scoreRoutes() {
+  const router = Router();
+  router.post('/scores', postScore);
+  router.get('/leaderboard', getLeaderboard);
+  router.get('/health', getHealth);
+  return router;
+}

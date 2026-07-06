@@ -1,55 +1,73 @@
-/* Gestion des entrées : swipe tactile (avec seuil anti faux-positifs),
-   tap = pause, clavier flèches / WASD / ZQSD en fallback desktop */
-VIPRA.input = (function () {
-  const DIRS = {
-    up:    { x: 0, y: -1 },
-    down:  { x: 0, y: 1 },
-    left:  { x: -1, y: 0 },
-    right: { x: 1, y: 0 }
+// Entrées : swipe tactile (seuil anti faux-positifs) + clavier.
+// Deux sources clavier distinctes pour le mode Duel :
+//   'keys'   = WASD / ZQSD (joueur 1)
+//   'arrows' = flèches     (joueur 2 en duel, joueur 1 sinon)
+Vipra.input = (function () {
+  const SWIPE_THRESHOLD = 24; // px minimum pour valider un swipe
+  let onDirection = null;     // (dir, source) => {}
+  let onPause = null;
+
+  const LETTERS = {
+    w: 'up', a: 'left', s: 'down', d: 'right',
+    z: 'up', q: 'left', // azerty
+  };
+  const ARROWS = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   };
 
-  function attach(el, handlers) {
-    let sx = 0, sy = 0, st = 0, fired = false;
-
-    el.addEventListener('touchstart', function (e) {
-      const t = e.changedTouches[0];
-      sx = t.clientX; sy = t.clientY; st = Date.now(); fired = false;
-    }, { passive: true });
-
-    el.addEventListener('touchmove', function (e) {
-      e.preventDefault(); // bloque le scroll pendant le jeu
-      if (fired) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - sx, dy = t.clientY - sy;
-      const TH = VIPRA.CONFIG.SWIPE_THRESHOLD;
-      if (Math.abs(dx) < TH && Math.abs(dy) < TH) return;
-      fired = true;
-      if (Math.abs(dx) > Math.abs(dy)) handlers.onDir(dx > 0 ? DIRS.right : DIRS.left);
-      else handlers.onDir(dy > 0 ? DIRS.down : DIRS.up);
-    }, { passive: false });
-
-    el.addEventListener('touchend', function (e) {
-      if (fired) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - sx, dy = t.clientY - sy;
-      // tap franc = pause (mouvement < 10px, durée < 300ms)
-      if (Math.hypot(dx, dy) < 10 && Date.now() - st < 300 && handlers.onTap) handlers.onTap();
-    }, { passive: true });
+  function emit(dir, source) {
+    if (onDirection) onDirection(dir, source);
   }
 
-  function keyboard(handlers) {
-    window.addEventListener('keydown', function (e) {
-      const k = e.key.toLowerCase();
-      const map = {
-        arrowup: 'up', w: 'up', z: 'up',
-        arrowdown: 'down', s: 'down',
-        arrowleft: 'left', a: 'left', q: 'left',
-        arrowright: 'right', d: 'right'
-      };
-      if (map[k]) { e.preventDefault(); handlers.onDir(DIRS[map[k]]); }
-      else if (k === ' ' || k === 'p' || k === 'escape') { e.preventDefault(); if (handlers.onTap) handlers.onTap(); }
-    });
+  // --- Clavier ---
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    if (e.code === 'Space') {
+      if (onPause) { e.preventDefault(); onPause(); }
+      return;
+    }
+    if (ARROWS[e.key]) {
+      e.preventDefault();
+      emit(ARROWS[e.key], 'arrows');
+      return;
+    }
+    const dir = LETTERS[e.key.toLowerCase()];
+    if (dir) {
+      e.preventDefault();
+      emit(dir, 'keys');
+    }
+  });
+
+  // --- Tactile : un swipe par contact, direction = axe dominant ---
+  let startX = 0, startY = 0, tracking = false;
+
+  function attach(el) {
+    el.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      startX = t.clientX;
+      startY = t.clientY;
+      tracking = true;
+    }, { passive: true });
+
+    el.addEventListener('touchmove', (e) => {
+      if (!tracking) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - startX;
+      const dy = t.clientY - startY;
+      if (Math.abs(dx) < SWIPE_THRESHOLD && Math.abs(dy) < SWIPE_THRESHOLD) return;
+      tracking = false; // un seul swipe par contact
+      if (Math.abs(dx) > Math.abs(dy)) emit(dx > 0 ? 'right' : 'left', 'swipe');
+      else emit(dy > 0 ? 'down' : 'up', 'swipe');
+    }, { passive: true });
+
+    el.addEventListener('touchend', () => { tracking = false; }, { passive: true });
+    // Empêche le scroll/zoom pendant le jeu.
+    el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
   }
 
-  return { attach, keyboard, DIRS };
+  return {
+    attach,
+    set onDirection(fn) { onDirection = fn; },
+    set onPause(fn) { onPause = fn; },
+  };
 })();

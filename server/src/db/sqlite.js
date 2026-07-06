@@ -1,47 +1,48 @@
-/* Adaptateur SQLite basé sur node:sqlite (intégré à Node ≥ 22.13, stable en 24 LTS).
-   Zéro dépendance native : rien à compiler, déploiement identique partout. */
-const fs = require('fs');
-const path = require('path');
-const { DatabaseSync } = require('node:sqlite');
-const { DB_PATH } = require('../config');
+// Adaptateur SQLite via node:sqlite (Node ≥ 22.13) : zéro dépendance, zéro compilation.
 
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL;');
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
-db.exec(`
-  CREATE TABLE IF NOT EXISTS scores (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    pseudo TEXT NOT NULL,
-    score INTEGER NOT NULL,
-    mode TEXT NOT NULL,
-    duration_ms INTEGER,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+export function createClient(config) {
+  fs.mkdirSync(path.dirname(path.resolve(config.dbPath)), { recursive: true });
+
+  const db = new DatabaseSync(config.dbPath);
+  try {
+    db.exec('PRAGMA journal_mode = WAL;'); // perfs ; indisponible sur certains FS réseau
+  } catch { /* mode journal par défaut */ }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS scores (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      pseudo      TEXT    NOT NULL,
+      score       INTEGER NOT NULL,
+      mode        TEXT    NOT NULL,
+      duration_ms INTEGER NOT NULL,
+      created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_scores_mode_score ON scores (mode, score DESC);
+  `);
+
+  const insert = db.prepare(
+    'INSERT INTO scores (pseudo, score, mode, duration_ms) VALUES (?, ?, ?, ?)'
   );
-  CREATE INDEX IF NOT EXISTS idx_scores_mode_score ON scores (mode, score DESC);
-`);
+  // Meilleure entrée par pseudo (insensible à la casse), triée par score puis ancienneté.
+  const top = db.prepare(`
+    SELECT pseudo, MAX(score) AS score, mode, MIN(created_at) AS createdAt
+    FROM scores
+    WHERE mode = ?
+    GROUP BY LOWER(pseudo)
+    ORDER BY score DESC, createdAt ASC
+    LIMIT ?
+  `);
 
-const insertStmt = db.prepare(
-  'INSERT INTO scores (pseudo, score, mode, duration_ms) VALUES (?, ?, ?, ?)'
-);
-/* Une seule entrée (la meilleure) par pseudo dans le classement */
-const topStmt = db.prepare(`
-  SELECT pseudo, MAX(score) AS score, mode, created_at
-  FROM scores
-  WHERE mode = ?
-  GROUP BY pseudo
-  ORDER BY score DESC
-  LIMIT ?
-`);
-
-module.exports = {
-  insertScore({ pseudo, score, mode, durationMs }) {
-    const r = insertStmt.run(pseudo, score, mode, durationMs ?? null);
-    return { id: Number(r.lastInsertRowid) };
-  },
-  topScores(mode, limit) {
-    return topStmt.all(mode, limit).map(r => ({
-      pseudo: r.pseudo, score: r.score, mode: r.mode, created_at: r.created_at
-    }));
-  }
-};
+  return {
+    insertScore({ pseudo, score, mode, durationMs }) {
+      const { lastInsertRowid } = insert.run(pseudo, score, mode, durationMs);
+      return Number(lastInsertRowid);
+    },
+    topScores(mode, limit) {
+      return top.all(mode, limit);
+    },
+  };
+}
