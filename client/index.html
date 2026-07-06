@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Vipra — le snake nouvelle génération</title>
+<meta name="description" content="Vipra : un snake moderne et nerveux. Glisse, grandis, domine le classement mondial.">
+<meta name="theme-color" content="#12101f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ ACCUEIL ============ -->
+  <section id="screen-home" class="screen active">
+    <div class="home-inner">
+      <div class="logo">
+        <svg viewBox="0 0 64 64" class="logo-mark" aria-hidden="true">
+          <defs>
+            <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ff6b9d"/><stop offset="1" stop-color="#7c4dff"/>
+            </linearGradient>
+          </defs>
+          <path d="M14 44c0 8 8 12 18 12s18-5 18-13-7-11-16-11h-6c-5 0-8-2-8-6s4-7 10-7 10 3 10 7"
+                fill="none" stroke="url(#lg)" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="47" cy="13" r="4.5" fill="#ffd166"/>
+        </svg>
+        <h1>Vipra</h1>
+        <p class="tagline">Glisse. Grandis. Domine.</p>
+      </div>
+
+      <div class="mode-select" id="mode-select">
+        <button class="mode-btn active" data-mode="classic">
+          <span class="mode-icon">▣</span>
+          <span class="mode-name">Classic</span>
+          <span class="mode-desc">Les murs sont mortels</span>
+        </button>
+        <button class="mode-btn" data-mode="portal">
+          <span class="mode-icon">◎</span>
+          <span class="mode-name">Portails</span>
+          <span class="mode-desc">Traverse les bords</span>
+        </button>
+      </div>
+
+      <div class="skin-select" id="skin-select" aria-label="Couleur du serpent"></div>
+
+      <div class="home-best" id="home-best">Meilleur score : 0</div>
+
+      <button id="btn-play" class="btn-primary">Jouer</button>
+
+      <div class="home-actions">
+        <button id="btn-leaderboard" class="btn-ghost">🏆 Classement</button>
+        <button id="btn-settings" class="btn-ghost">⚙︎ Réglages</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ JEU ============ -->
+  <section id="screen-game" class="screen">
+    <header id="hud">
+      <div class="hud-score"><span id="hud-score-value">0</span></div>
+      <div class="hud-best">★ <span id="hud-best-value">0</span></div>
+      <button id="btn-pause" class="hud-btn" aria-label="Pause">❚❚</button>
+    </header>
+    <div id="canvas-wrap"><canvas id="game-canvas"></canvas></div>
+
+    <div id="overlay-pause" class="overlay hidden">
+      <div class="panel">
+        <h2>Pause</h2>
+        <button id="btn-resume" class="btn-primary">Reprendre</button>
+        <button id="btn-quit" class="btn-ghost">Quitter</button>
+      </div>
+    </div>
+
+    <div id="overlay-gameover" class="overlay hidden">
+      <div class="panel">
+        <h2>Game over</h2>
+        <div class="go-score" id="go-score">0</div>
+        <div class="go-best" id="go-best">Meilleur : 0</div>
+        <div class="go-submit" id="go-submit">
+          <input id="go-pseudo" maxlength="16" placeholder="Ton pseudo" autocomplete="nickname">
+          <button id="btn-submit-score" class="btn-secondary">Publier mon score</button>
+          <div id="go-submit-status" class="submit-status"></div>
+        </div>
+        <button id="btn-replay" class="btn-primary">Rejouer</button>
+        <button id="btn-home" class="btn-ghost">Accueil</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CLASSEMENT ============ -->
+  <section id="screen-leaderboard" class="screen">
+    <header class="subheader">
+      <button class="hud-btn btn-back" data-back aria-label="Retour">←</button>
+      <h2>Classement mondial</h2>
+    </header>
+    <div class="lb-tabs">
+      <button class="lb-tab active" data-lbmode="classic">Classic</button>
+      <button class="lb-tab" data-lbmode="portal">Portails</button>
+    </div>
+    <ol id="lb-list" class="lb-list"><li class="lb-empty">Chargement…</li></ol>
+  </section>
+
+  <!-- ============ RÉGLAGES ============ -->
+  <section id="screen-settings" class="screen">
+    <header class="subheader">
+      <button class="hud-btn btn-back" data-back aria-label="Retour">←</button>
+      <h2>Réglages</h2>
+    </header>
+    <div class="settings-list">
+      <label class="setting-row"><span>Sons</span><input type="checkbox" id="set-sound" class="switch"></label>
+      <label class="setting-row"><span>Vibrations</span><input type="checkbox" id="set-haptics" class="switch"></label>
+      <label class="setting-row"><span>Thème clair</span><input type="checkbox" id="set-light" class="switch"></label>
+      <div class="setting-row"><span>Vitesse initiale</span>
+        <div class="seg" id="set-speed">
+          <button data-speed="slow">Zen</button>
+          <button data-speed="normal" class="active">Normale</button>
+          <button data-speed="fast">Rapide</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script src="js/config.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/api.js"></script>
+<script src="js/input.js"></script>
+<script src="js/game.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

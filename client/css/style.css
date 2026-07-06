@@ -1,0 +1,153 @@
+/* ============================================================
+   Vipra — feuille de style principale
+   Palette : indigo profond + corail/violet + or (pas de vert générique)
+   ============================================================ */
+:root{
+  --bg:#12101f;
+  --surface:#1d1a2e;
+  --surface-2:#262239;
+  --text:#f2effb;
+  --muted:#9a93b8;
+  --accent:#ff6b9d;
+  --accent-2:#7c4dff;
+  --gold:#ffd166;
+  --radius:20px;
+  --shadow:0 10px 34px rgba(0,0,0,.4);
+}
+body.light{
+  --bg:#eceaf4; --surface:#ffffff; --surface-2:#f4f1fb;
+  --text:#221e38; --muted:#6d6590;
+  --shadow:0 10px 26px rgba(40,30,90,.14);
+}
+
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  overflow:hidden; user-select:none; -webkit-user-select:none;
+  touch-action:manipulation;
+}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+#app{height:100dvh;max-width:680px;margin:0 auto;position:relative}
+
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+}
+.screen.active{display:flex;animation:screen-in .28s ease}
+@keyframes screen-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* ---------- Accueil ---------- */
+.home-inner{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+.logo{text-align:center}
+.logo-mark{width:84px;height:84px;filter:drop-shadow(0 6px 18px rgba(124,77,255,.35))}
+.logo h1{
+  font-size:44px;letter-spacing:.08em;font-weight:800;
+  background:linear-gradient(120deg,var(--accent),var(--accent-2));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.tagline{color:var(--muted);font-size:14px;margin-top:2px}
+
+.mode-select{display:flex;gap:12px;width:100%;max-width:400px}
+.mode-btn{
+  flex:1;background:var(--surface);border-radius:var(--radius);padding:16px 12px;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  border:2px solid transparent;transition:border-color .15s,transform .1s;box-shadow:var(--shadow);
+}
+.mode-btn:active{transform:scale(.97)}
+.mode-btn.active{border-color:var(--accent)}
+.mode-icon{font-size:26px}
+.mode-name{font-weight:700}
+.mode-desc{font-size:11.5px;color:var(--muted)}
+
+.skin-select{display:flex;gap:14px}
+.skin-dot{width:38px;height:38px;border-radius:50%;border:3px solid transparent;transition:transform .12s}
+.skin-dot.active{border-color:var(--text);transform:scale(1.12)}
+
+.home-best{color:var(--muted);font-size:14px}
+
+.btn-primary{
+  width:min(78%,320px);padding:17px;border-radius:999px;font-size:19px;font-weight:800;color:#fff;
+  background:linear-gradient(120deg,var(--accent),var(--accent-2));
+  box-shadow:0 10px 26px rgba(124,77,255,.4);transition:transform .1s;
+}
+.btn-primary:active{transform:scale(.97)}
+.btn-secondary{padding:12px 22px;border-radius:999px;font-weight:700;background:var(--surface-2)}
+.btn-secondary:disabled{opacity:.5}
+.btn-ghost{padding:12px 18px;border-radius:999px;color:var(--muted);font-weight:600;background:var(--surface);box-shadow:var(--shadow)}
+.home-actions{display:flex;gap:12px}
+
+/* ---------- Jeu ---------- */
+#screen-game{background:var(--bg)}
+#hud{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;gap:12px}
+.hud-score{font-size:30px;font-weight:800;min-width:70px}
+.hud-best{color:var(--gold);font-weight:700;font-size:15px;flex:1;text-align:center}
+.hud-btn{
+  width:44px;height:44px;border-radius:14px;background:var(--surface);font-size:16px;
+  display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow);flex:none;
+}
+#canvas-wrap{flex:1;position:relative;overflow:hidden}
+#game-canvas{position:absolute;inset:0;display:block}
+
+/* ---------- Overlays ---------- */
+.overlay{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  background:rgba(10,8,20,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  animation:screen-in .22s ease;z-index:5;
+}
+body.light .overlay{background:rgba(240,238,250,.55)}
+.overlay.hidden{display:none}
+.panel{
+  background:var(--surface);border-radius:26px;padding:28px 26px;width:min(86%,340px);
+  display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:var(--shadow);text-align:center;
+}
+.panel h2{font-size:24px}
+.go-score{
+  font-size:56px;font-weight:800;line-height:1;
+  background:linear-gradient(120deg,var(--accent),var(--accent-2));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.go-best{color:var(--gold);font-weight:700;font-size:15px}
+.go-submit{display:flex;flex-direction:column;gap:8px;width:100%}
+.go-submit input{
+  width:100%;padding:12px 16px;border-radius:14px;border:1.5px solid var(--surface-2);
+  background:var(--surface-2);color:var(--text);font-size:16px;text-align:center;outline:none;
+}
+.go-submit input:focus{border-color:var(--accent-2)}
+.submit-status{font-size:13px;color:var(--muted);min-height:16px}
+
+/* ---------- Sous-écrans ---------- */
+.subheader{display:flex;align-items:center;gap:14px;padding:14px 18px}
+.subheader h2{font-size:21px}
+.lb-tabs{display:flex;gap:10px;padding:0 18px 12px}
+.lb-tab{flex:1;padding:11px;border-radius:999px;background:var(--surface);font-weight:700;color:var(--muted)}
+.lb-tab.active{color:#fff;background:linear-gradient(120deg,var(--accent),var(--accent-2))}
+.lb-list{flex:1;overflow-y:auto;list-style:none;padding:4px 18px 24px;display:flex;flex-direction:column;gap:8px}
+.lb-row{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:16px;padding:13px 16px}
+.lb-row.top .lb-rank{color:var(--gold)}
+.lb-rank{font-weight:800;width:26px;text-align:center;color:var(--muted)}
+.lb-name{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-score{font-weight:800}
+.lb-empty{text-align:center;color:var(--muted);padding:30px 0;list-style:none}
+
+.settings-list{padding:8px 18px;display:flex;flex-direction:column;gap:10px}
+.setting-row{
+  display:flex;align-items:center;justify-content:space-between;background:var(--surface);
+  border-radius:16px;padding:15px 18px;font-weight:600;
+}
+.switch{
+  appearance:none;-webkit-appearance:none;width:50px;height:30px;border-radius:999px;
+  background:var(--surface-2);position:relative;transition:background .18s;cursor:pointer;outline:none;
+}
+.switch::after{
+  content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;
+  background:#fff;transition:transform .18s;box-shadow:0 2px 6px rgba(0,0,0,.25);
+}
+.switch:checked{background:linear-gradient(120deg,var(--accent),var(--accent-2))}
+.switch:checked::after{transform:translateX(20px)}
+.seg{display:flex;background:var(--surface-2);border-radius:999px;padding:4px;gap:2px}
+.seg button{padding:8px 13px;border-radius:999px;font-size:13.5px;font-weight:700;color:var(--muted)}
+.seg button.active{background:linear-gradient(120deg,var(--accent),var(--accent-2));color:#fff}
+
+@media (min-width:600px){ .logo h1{font-size:52px} }
